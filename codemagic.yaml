@@ -1,0 +1,62 @@
+workflows:
+  android-apk:
+    name: VPHUC CODE APP APK
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+
+    environment:
+      vars:
+        PACKAGE_NAME: "com.vphuc.codeapp"
+      java: 17
+
+    scripts:
+      - name: Find Android project
+        script: |
+          set -e
+
+          if [ -f "settings.gradle" ] || [ -f "settings.gradle.kts" ]; then
+            ANDROID_DIR="."
+          elif [ -f "android/settings.gradle" ] || [ -f "android/settings.gradle.kts" ]; then
+            ANDROID_DIR="android"
+          else
+            echo "ERROR: Cannot find Android project"
+            echo "Expected settings.gradle at root or android/"
+            find . -maxdepth 4 -type f
+            exit 1
+          fi
+
+          echo "Android project found: $ANDROID_DIR"
+          echo "ANDROID_DIR=$ANDROID_DIR" >> "$CM_ENV"
+
+      - name: Check Android project
+        script: |
+          set -e
+          cd "$ANDROID_DIR"
+
+          if [ ! -d app ]; then
+            echo "ERROR: Missing app module"
+            exit 1
+          fi
+
+          if [ ! -f gradlew ]; then
+            echo "ERROR: Missing Gradle wrapper"
+            exit 1
+          fi
+
+          chmod +x gradlew
+
+      - name: Build Debug APK
+        script: |
+          set -e
+          cd "$ANDROID_DIR"
+          ./gradlew --no-daemon assembleDebug
+
+    artifacts:
+      - "**/build/outputs/apk/**/*.apk"
+
+    publishing:
+      email:
+        recipients: []
+        notify:
+          success: false
+          failure: true
